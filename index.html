@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HedgeLens - FX hedge copilot</title>
+<style>*{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;background:#071a2e;color:#eef6ff}header{padding:28px 5vw 8px;max-width:1120px;margin:auto}h1{font-size:clamp(38px,6vw,64px);margin:0;letter-spacing:-2px}.sub{color:#b9d2e8;max-width:680px;line-height:1.5}main{padding:16px 5vw 36px;max-width:1120px;margin:auto}.presets{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}button{font:700 15px Arial;padding:12px 16px;border:2px solid #2dd4bf;border-radius:999px;background:transparent;color:#eef6ff;cursor:pointer}button.on{background:#2dd4bf;color:#04202b}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.kpi{background:#0d2a47;border:1px solid #1e4a6b;border-radius:18px;padding:18px}.kpi span{color:#9fc3de;font-size:13px;text-transform:uppercase;letter-spacing:.08em}.kpi b{display:block;font-size:clamp(26px,4vw,40px);margin-top:6px}.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;margin-top:14px}.card{background:#0d2a47;border:1px solid #1e4a6b;border-radius:18px;padding:20px}h2{margin:0 0 12px;font-size:20px}.bar-row{margin:14px 0}.bar-row label{display:flex;justify-content:space-between;font-size:14px;color:#cfe5f5;margin-bottom:6px}.track{height:16px;background:#12385c;border-radius:99px;overflow:hidden}.fill{height:100%;border-radius:99px;background:#f59e0b}.fill.hedged{background:#2dd4bf}input[type=range]{width:100%;accent-color:#2dd4bf}.ctl{margin:16px 0}.ctl label{display:flex;justify-content:space-between;color:#cfe5f5;font-size:14px;margin-bottom:6px}.ai{background:#fef3c7;color:#292005;border:none}.ai h2{color:#292005}.ai li{margin:8px 0;line-height:1.45}.pill{display:inline-block;background:#292005;color:#fef3c7;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.chips button{border-color:#292005;color:#292005;padding:9px 12px;font-size:13px}#answer{font-weight:600;line-height:1.5}.note{color:#8fb3cc;font-size:13px;line-height:1.5}a{color:#2dd4bf;font-weight:700}@media(max-width:760px){.kpis,.grid{grid-template-columns:1fr}}</style></head>
+<body><header><h1>HedgeLens</h1><p class="sub">How much of next quarter's currency risk should you lock in today? Tap a company, move one slider, see the trade-off. Synthetic demo, not financial advice.</p></header>
+<main><div class="presets" id="presets"></div>
+<section class="kpis">
+<div class="kpi"><span>Money at risk</span><b id="exposure"></b></div>
+<div class="kpi"><span>Worst case kept</span><b id="worst"></b></div>
+<div class="kpi"><span>Cost to protect</span><b id="cost"></b></div>
+</section>
+<p id="verdict" style="font-size:18px;font-weight:700"></p>
+<div class="grid">
+<section class="card"><h2>If the rate moves against you</h2><div id="chart"></div>
+<div class="ctl"><label><span>Protect this share</span><b id="ratioVal"></b></label><input id="ratio" type="range" min="0" max="100" step="5" value="70"></div>
+<div class="ctl"><label><span>Months ahead</span><b id="monthsVal"></b></label><input id="months" type="range" min="1" max="12" step="1" value="3"></div>
+</section>
+<section class="card ai"><h2>AI hedge copilot <span class="pill" id="conf"></span></h2><ul id="bullets"></ul>
+<div class="chips"><button onclick="ask(0)">Why this share?</button><button onclick="ask(1)">What if rate falls?</button><button onclick="ask(2)">Cheapest safe option?</button></div>
+<p id="answer"></p><p style="font-size:13px">Simulated AI on synthetic data. It recommends, a treasurer decides.</p></section>
+</div>
+<p class="note">Built by Aryan Vani. <a href="https://aryanvani.ai.studio" target="_blank" rel="noopener">aryanvani.ai.studio</a></p></main>
+<script>
+const cases=[
+{name:"EUR exporter, paid in USD",amount:2400000,cur:"$",rate:1.08,vol:4.2,dir:"USD falls"},
+{name:"GBP importer, pays in EUR",amount:1800000,cur:"€",rate:0.85,vol:3.4,dir:"EUR rises"},
+{name:"USD SaaS, costs in EUR",amount:3200000,cur:"€",rate:1.08,vol:4.8,dir:"EUR rises"}];
+let cur=0;const $=id=>document.getElementById(id);
+const fmt=n=>cases[cur].cur+Math.round(n).toLocaleString("en-US");
+function calc(ratio,months){let c=cases[cur],move=c.vol*Math.sqrt(months/3)/100,loss=c.amount*move,kept=loss*(1-ratio/100),cost=c.amount*(ratio/100)*0.0035*Math.sqrt(months/3);return{loss,kept,cost,move}}
+function render(){let c=cases[cur],ratio=+$("ratio").value,months=+$("months").value,r=calc(ratio,months);
+$("presets").innerHTML=cases.map((x,i)=>`<button class="${i==cur?'on':''}" onclick="cur=${i};render()">${x.name}</button>`).join("");
+$("exposure").textContent=fmt(c.amount);$("worst").textContent="-"+fmt(r.kept);$("cost").textContent=fmt(r.cost);
+$("ratioVal").textContent=ratio+"%";$("monthsVal").textContent=months;
+$("verdict").textContent=ratio>=60?`Protecting ${ratio}% keeps the worst case small for a modest cost.`:`Only ${ratio}% protected leaves a large swing. Most treasurers would lock in more.`;
+let rows=[[`${c.dir} ${(r.move*100).toFixed(1)}%, no hedge`,r.loss,""],[`Same move, ${ratio}% protected`,r.kept,"hedged"]];
+$("chart").innerHTML=rows.map(x=>`<div class="bar-row"><label><span>${x[0]}</span><b>-${fmt(x[1])}</b></label><div class="track"><div class="fill ${x[2]}" style="width:${Math.max(3,x[1]/r.loss*100)}%"></div></div></div>`).join("");
+let conf=ratio>=50&&ratio<=85?88:ratio>85?74:62;$("conf").textContent=conf+"% confidence";
+$("bullets").innerHTML=`<li>Protect <b>${ratio}%</b> of ${fmt(c.amount)} for ${months} months. Worst case drops from ${fmt(r.loss)} to ${fmt(r.kept)}.</li><li>Protection costs about <b>${fmt(r.cost)}</b>, far less than the swing it removes.</li><li>Leave ${100-ratio}% open so you still gain if the rate moves your way.</li>`;
+window._r=r}
+function ask(i){let ratio=+$("ratio").value,months=+$("months").value,r=window._r;
+if(i==0)$("answer").textContent=`${ratio}% balances certainty and upside. At 100% you pay more and gain nothing if the rate helps you.`;
+if(i==1){let r2=calc(ratio,months);$("answer").textContent=`If the rate moves against you, you lose ${fmt(r2.kept)} instead of ${fmt(r2.loss)} unprotected.`}
+if(i==2){let r50=calc(50,months);$("answer").textContent=`Protecting 50% costs ${fmt(r50.cost)} and caps the worst case at ${fmt(r50.kept)}. Cheaper, but riskier.`}}
+$("ratio").oninput=render;$("months").oninput=render;render();ask(0);
+</script></body></html>
